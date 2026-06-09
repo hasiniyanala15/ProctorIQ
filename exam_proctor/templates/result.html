@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProctorIQ — Results</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+</head>
+<body class="page-result">
+
+  <div class="bg-grid"></div>
+
+  <main class="result-wrapper">
+
+    <div class="result-card" id="resultCard">
+
+      <!-- Header -->
+      <div class="result-brand">
+        <span class="brand-icon-sm">✦</span>
+        ProctorIQ
+      </div>
+
+      <!-- Loading state -->
+      <div id="loadingState" class="loading-state">
+        <div class="ring-loader"></div>
+        <p>Calculating your results…</p>
+      </div>
+
+      <!-- Results content (hidden until loaded) -->
+      <div id="resultsContent" class="hidden">
+
+        <div id="statusBadge" class="status-badge pass">PASS</div>
+
+        <h1 class="result-name" id="resultName">Alice Johnson</h1>
+        <p class="result-sub">Exam completed successfully</p>
+
+        <!-- Score ring -->
+        <div class="score-ring-wrap">
+          <svg class="score-ring" viewBox="0 0 160 160">
+            <defs>
+              <linearGradient id="scoreGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#2563eb" />
+                <stop offset="100%" stop-color="#60a5fa" />
+              </linearGradient>
+            </defs>
+            <circle class="ring-bg"   cx="80" cy="80" r="70" />
+            <circle class="ring-fill" cx="80" cy="80" r="70" id="ringFill" />
+          </svg>
+          <div class="score-label">
+            <span class="score-pct" id="scorePercent">0%</span>
+            <span class="score-desc">Score</span>
+          </div>
+        </div>
+
+        <!-- Stats grid -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-val" id="statCorrect">—</div>
+            <div class="stat-lbl">Correct</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="statTotal">—</div>
+            <div class="stat-lbl">Total Q</div>
+          </div>
+          <div class="stat-card warn">
+            <div class="stat-val" id="statViolations">—</div>
+            <div class="stat-lbl">Violations</div>
+          </div>
+        </div>
+
+        <!-- Auto-submit notice -->
+        <div id="autoSubmitNote" class="auto-note hidden">
+          ⚠️ This exam was auto-submitted due to multiple violations.
+        </div>
+        
+        <!-- Detailed Question Breakdown -->
+        <div id="breakdownSection" class="breakdown-section" style="margin-top: 2rem; text-align: left; padding-right: 10px;">
+            <h3 style="margin-bottom: 1rem; color: #0f172a; border-bottom: 1px solid rgba(0,0,0,0.1); padding-bottom: 10px;">Detailed Review</h3>
+            <div id="breakdownContainer"></div>
+        </div>
+
+        <!-- Violations Log -->
+        <div id="violationsSection" class="breakdown-section" style="margin-top: 2rem; text-align: left; padding-right: 10px;">
+            <h3 style="margin-bottom: 1rem; color: #dc2626; border-bottom: 1px solid rgba(0,0,0,0.1); padding-bottom: 10px;">Important Violations Log</h3>
+            <div id="violationsContainer" style="display: flex; flex-direction: column; gap: 1rem;"></div>
+        </div>
+
+        <!-- Actions -->
+        <div class="result-actions">
+          <a href="/student/dashboard" class="btn-back">⬅️ Back to Dashboard</a>
+        </div>
+
+      </div><!-- /#resultsContent -->
+
+    </div><!-- /.result-card -->
+
+  </main>
+
+  <script>
+    /* ═══════════════════════════════════════════════════════════════
+       Result Page JavaScript
+       - Reads result data from sessionStorage (set after submit)
+       - Animates the score ring
+    ═══════════════════════════════════════════════════════════════ */
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      try {
+        const res = await fetch("/api/result", { credentials: "same-origin" });
+        const data = await res.json();
+
+        if (!res.ok) {
+          window.location.href = "/";
+          return;
+        }
+
+        setTimeout(() => showResults(data), 800);
+      } catch (err) {
+        console.error("Result fetch error:", err);
+        window.location.href = "/";
+      }
+    });
+
+    function showResults(r) {
+      document.getElementById("loadingState").classList.add("hidden");
+      document.getElementById("resultsContent").classList.remove("hidden");
+
+      // Populate text values
+      document.getElementById("resultName").textContent    = r.student_name || "Student";
+      document.getElementById("scorePercent").textContent  = r.percentage + "%";
+      document.getElementById("statCorrect").textContent   = r.score;
+      document.getElementById("statTotal").textContent     = r.total;
+      document.getElementById("statViolations").textContent = r.violations;
+
+      // Pass / Fail badge
+      const badge = document.getElementById("statusBadge");
+      const passed = r.percentage >= 50;
+      badge.textContent = passed ? "PASS ✓" : "FAIL ✗";
+      badge.className   = "status-badge " + (passed ? "pass" : "fail");
+
+      // Auto-submit note
+      if (r.auto_submitted) {
+        document.getElementById("autoSubmitNote").classList.remove("hidden");
+      }
+
+      // Render Question Breakdown
+      if (r.breakdown && r.breakdown.length > 0) {
+        document.getElementById("breakdownContainer").innerHTML = r.breakdown.map((item, idx) => {
+            const isCorrect = item.is_correct;
+            const chosen = item.chosen_index;
+            const correct = item.correct_index;
+            
+            let optionsHtml = '';
+            item.options.forEach((opt, optIdx) => {
+                let colorStyle = "";
+                let icon = "";
+                if (optIdx === correct) {
+                    colorStyle = "color: #2ed573; font-weight: bold;"; // Correct answer green
+                    icon = " ✓";
+                } else if (optIdx === chosen && !isCorrect) {
+                    colorStyle = "color: #ff4757; font-weight: bold; text-decoration: line-through;"; // Wrong answer red
+                    icon = " ✗";
+                }
+                optionsHtml += `<div style="margin-left: 15px; ${colorStyle} display: flex; word-break: break-word;">- ${opt}${icon}</div>`;
+            });
+
+            return `
+            <div style="background: rgba(0,0,0,0.02); padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid rgba(0,0,0,0.05); border-left: 4px solid ${isCorrect ? '#059669' : '#dc2626'};">
+                <div style="font-weight: 700; margin-bottom: 10px; color: #0f172a;">Q${idx + 1}: ${item.text}</div>
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                    ${optionsHtml}
+                </div>
+            </div>`;
+        }).join('');
+      } else {
+        document.getElementById("breakdownSection").style.display = "none";
+      }
+
+      // Populate Violations Log
+      if (r.detailed_violations && r.detailed_violations.length > 0) {
+        document.getElementById("violationsContainer").innerHTML = r.detailed_violations.map(v => {
+            const timeStr = v.timestamp ? new Date(v.timestamp).toLocaleTimeString() : 'Unknown time';
+            const imgHtml = v.image_data 
+                ? `<div style="margin-top: 10px;"><img src="data:image/jpeg;base64,${v.image_data}" style="max-width: 100%; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);"></div>` 
+                : `<div style="margin-top: 10px; font-size: 0.85rem; color: #aaa; font-style: italic;">No snapshot available for this violation type.</div>`;
+            return `
+            <div style="background: rgba(220,38,38,0.03); padding: 15px; border-radius: 8px; border: 1px solid rgba(220,38,38,0.15);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <strong style="color: #dc2626; text-transform: uppercase;">${v.type.replace('_', ' ')}</strong>
+                    <span style="font-size: 0.85rem; color: #64748b;">${timeStr}</span>
+                </div>
+                <div style="color: #334155; font-size: 0.95rem;">${v.details}</div>
+                ${imgHtml}
+            </div>`;
+        }).join('');
+      } else {
+        document.getElementById("violationsSection").style.display = "none";
+      }
+
+      // Animate the SVG score ring
+      animateRing(r.percentage);
+    }
+
+    function animateRing(pct) {
+      const circle      = document.getElementById("ringFill");
+      const radius      = 70;
+      const circumference = 2 * Math.PI * radius;  // ≈ 439.8
+
+      // Set the total stroke length and start fully offset (hidden)
+      circle.style.strokeDasharray  = circumference;
+      circle.style.strokeDashoffset = circumference;
+
+      // Color based on score (use SVG stroke mapping)
+      if (pct >= 75)      circle.style.stroke = "url(#scoreGradient)";
+      else if (pct >= 50) circle.style.stroke = "var(--warning)";
+      else                circle.style.stroke = "var(--error)";
+
+      // Animate to the correct fill percentage
+      requestAnimationFrame(() => {
+        circle.style.transition     = "stroke-dashoffset 1.4s ease, stroke 0.5s";
+        circle.style.strokeDashoffset = circumference * (1 - pct / 100);
+      });
+    }
+  </script>
+
+</body>
+</html>

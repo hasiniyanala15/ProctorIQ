@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProctorIQ — Active Exam</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+</head>
+<body class="page-exam">
+
+  <!-- Fullscreen Start Overlay -->
+  <div id="startFullscreenOverlay" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(10,10,15,0.98); z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
+    <div style="background: var(--surface2); padding: 3rem; border-radius: var(--radius); border: 1px solid var(--cyan); box-shadow: 0 0 20px rgba(0,255,255,0.1);">
+      <h2 style="color: var(--cyan); margin-bottom: 1.5rem; font-size: 2rem;">Ready to Begin?</h2>
+      <p style="color: var(--text); margin-bottom: 2rem; font-size: 1.1rem; max-width: 400px; line-height: 1.5;">This exam requires Fullscreen mode to ensure a secure environment. Click below to enter fullscreen and start your timer.</p>
+      <button id="btnEnterFullscreen" class="primary-btn" style="font-size: 1.1rem; padding: 1rem 2rem;">Enter Fullscreen & Start Exam</button>
+    </div>
+  </div>
+
+  <!-- Fullscreen restore prompt shown when the browser leaves fullscreen -->
+  <div id="fullscreenRestoreOverlay" class="fullscreen-restore-overlay hidden" role="dialog" aria-modal="true">
+    <div class="fullscreen-restore-box">
+      <h2>Fullscreen Required</h2>
+      <p>Please re-enter fullscreen to continue the exam safely.</p>
+      <button id="btnRestoreFullscreen" class="primary-btn" type="button">Re-enter Fullscreen</button>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════
+       WARNING OVERLAY (shown on violations)
+  ════════════════════════════════════════════════ -->
+  <div id="warningOverlay" class="warning-overlay hidden" role="alertdialog" aria-modal="true">
+    <div class="warning-box">
+      <div class="warning-icon">⚠️</div>
+      <h2 id="warningTitle">Warning!</h2>
+      <p  id="warningText">A violation has been detected.</p>
+      <div class="warning-count-wrap" style="flex-direction: column; align-items: center; gap: 5px;">
+        <div style="font-size: 0.9rem; color: #ccc;">Current Violations</div>
+        <div style="font-size: 1.5rem; font-weight: bold; color: var(--cyan);" id="warningTrustScore">0</div>
+      </div>
+      <button id="dismissWarning" class="btn-dismiss">I Understand — Resume Exam</button>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════
+       AUTO-SUBMIT OVERLAY
+  ════════════════════════════════════════════════ -->
+  <div id="autoSubmitOverlay" class="auto-submit-overlay hidden">
+    <div class="auto-submit-box">
+      <div class="auto-icon">🚫</div>
+      <h2>Exam Auto-Submitted</h2>
+      <p id="autoSubmitReason">A critical violation was detected. Your exam has been automatically submitted.</p>
+      <div class="loader-bar"><div class="loader-fill"></div></div>
+      <p class="redirect-note">Redirecting to results…</p>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════
+       TOP HEADER / PROCTOR BAR
+  ════════════════════════════════════════════════ -->
+  <header class="proctor-bar">
+    <div class="proctor-left">
+      <span class="brand-dot"></span>
+      <span class="brand-text">ProctorIQ</span>
+    </div>
+
+    <div class="proctor-center">
+      <!-- Live timer -->
+      <div class="timer-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+        <span id="timerDisplay" class="timer-text">30:00</span>
+      </div>
+    </div>
+
+    <div class="proctor-right">
+      <!-- Violation counter badge -->
+      <div class="violation-badge" id="violationBadge" title="Violations Detected">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span id="violationCountDisplay">0</span>
+      </div>
+
+      <!-- Student name -->
+      <span class="student-name" id="studentName">Student</span>
+
+      <button id="logoutBtn" class="btn-nav" type="button" onclick="logout()">Logout</button>
+
+      <!-- Webcam status indicator -->
+      <div class="cam-status" id="camStatus" title="Webcam status">
+        <span class="cam-dot inactive" id="camDot"></span>
+        <span id="camLabel">CAM</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ════════════════════════════════════════════════
+       MAIN EXAM LAYOUT
+  ════════════════════════════════════════════════ -->
+  <div class="exam-layout">
+
+    <!-- ── Left sidebar: question list ──────────────── -->
+    <aside class="question-nav" id="questionNav">
+      <div class="nav-header">Questions</div>
+      <div id="questionDots" class="q-dots">
+        <!-- Dots injected by JS -->
+      </div>
+      <div class="nav-legend">
+        <span class="legend-dot answered"></span> Answered
+        <span class="legend-dot unanswered"></span> Unanswered
+        <span class="legend-dot current"></span> Current
+      </div>
+    </aside>
+
+    <!-- ── Main exam area ────────────────────────────── -->
+    <main class="exam-main">
+
+      <!-- Progress bar -->
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+
+      <!-- Question card -->
+      <section class="question-card" id="questionCard"
+               oncontextmenu="return false"
+               onselectstart="return false">
+
+        <div class="q-meta">
+          <span class="q-number" id="qNumber">Q 1</span>
+          <span class="q-of" id="qOf">of 10</span>
+          <span class="q-subject" id="qSubject">Subject</span>
+        </div>
+
+        <h2 class="q-text" id="qText">Loading question…</h2>
+
+        <div class="options-list" id="optionsList">
+          <!-- Options injected by JS -->
+        </div>
+
+      </section>
+
+      <!-- Navigation buttons -->
+      <div class="nav-buttons">
+        <button id="prevBtn" class="btn-nav" onclick="navigate(-1)">← Previous</button>
+        <span class="q-indicator" id="qIndicator">1 / 10</span>
+        <button id="nextBtn" class="btn-nav" onclick="navigate(1)">Next →</button>
+      </div>
+
+      <!-- Submit button (visible on last question) -->
+      <div class="submit-wrap">
+        <button id="submitBtn" class="btn-submit" onclick="submitExam()">
+          Submit Exam ✓
+        </button>
+      </div>
+
+    </main>
+
+    <!-- ── Right panel: webcam feed ──────────────────── -->
+    <aside class="cam-panel">
+      <div class="cam-header">
+        <span class="rec-dot" id="recDot"></span>
+        Webcam Monitor
+      </div>
+      <div class="cam-wrap">
+        <video id="webcamVideo" autoplay muted playsinline></video>
+        <canvas id="captureCanvas" style="display: none;"></canvas>
+        <div class="cam-overlay" id="camOverlay">
+          <div class="cam-off-msg">
+            <div>📷</div>
+            <small>Camera inactive</small>
+          </div>
+        </div>
+      </div>
+      <div class="cam-note">You are being monitored</div>
+    </aside>
+
+  </div><!-- /.exam-layout -->
+
+  <script src="/static/js/exam.js"></script>
+
+</body>
+</html>

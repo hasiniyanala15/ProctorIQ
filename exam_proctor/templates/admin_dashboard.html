@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>ProctorIQ — Admin Dashboard</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css?v=3" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+
+<body>
+
+  <div class="bg-grid"></div>
+
+  <header class="topbar">
+
+    <div class="brand">
+
+      <div class="brand-icon">
+
+        <img src="/static/images/logo.svg" alt="ProctorIQ logo" />
+
+      </div>
+
+      <div class="brand-title">
+
+        <strong>ProctorIQ Admin</strong>
+
+        <span>Smart Exam Proctoring System</span>
+
+      </div>
+
+    </div>
+
+    <div class="nav-actions">
+
+      <a href="/admin-questions">Manage Questions</a>
+      <a href="/admin/database" id="databaseInterfaceLink" style="display: none;">Database Interface</a>
+      <button type="button" onclick="adminLogout()">Logout</button>
+
+    </div>
+
+  </header>
+
+
+
+  <main class="page-grid">
+
+    <div style="margin-bottom: 1rem;">
+
+      <h1 style="margin: 0.5rem 0; font-size: 2.2rem; font-weight: 800; color: #1e293b; text-shadow: 0 4px 20px rgba(37,99,235,0.15);">Admin Dashboard</h1>
+
+      <p style="color: #64748b; margin: 0; font-size: 1.15rem; font-weight: 500;">Monitor all exam activities, student performance, and system statistics.</p>
+
+    </div>
+
+
+
+    <!-- Statistics Section -->
+
+    <section style="margin-bottom: 2rem;">
+
+      <h2 class="section-title">System Overview</h2>
+
+      <div class="stats-grid">
+
+        <div class="stat-card">
+
+          <strong id="totalStudents">0</strong>
+
+          <span>Total Students</span>
+
+        </div>
+
+        <div class="stat-card">
+
+          <strong id="totalSessions">0</strong>
+
+          <span>Total Exams Taken</span>
+
+        </div>
+
+        <div class="stat-card">
+
+          <strong id="completedExams">0</strong>
+
+          <span>Completed Exams</span>
+
+        </div>
+
+        <div class="stat-card">
+
+          <strong id="averageScore">0%</strong>
+
+          <span>Average Score</span>
+
+        </div>
+
+        <div class="stat-card">
+
+          <strong id="totalViolations">0</strong>
+
+          <span>Total Violations</span>
+
+        </div>
+
+        <div class="stat-card">
+
+          <strong id="questionCount">40</strong>
+
+          <span>Questions in Bank</span>
+
+        </div>
+
+      </div>
+
+    </section>
+
+
+
+    <!-- Analytics & Trends Section -->
+
+    <section class="panel" style="margin-bottom: 2rem;">
+      <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.5rem; margin-bottom: 1.5rem;">Analytics & Trends</h2>
+
+      <div class="panel" style="margin-bottom: 2rem;">
+
+        <canvas id="analyticsChart" style="width: 100%; height: 300px; max-height: 350px;"></canvas>
+
+      </div>
+
+    </section>
+
+
+
+    <!-- Recent Confirmed Violations -->
+
+    <section class="panel" style="margin-bottom: 2rem;">
+      <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.5rem; margin-bottom: 1.5rem;">Recent Confirmed Violations</h2>
+
+      <table class="results-table">
+
+        <thead>
+
+          <tr>
+            <th>Time</th>
+            <th>Student</th>
+            <th>Violation Type</th>
+            <th>Details</th>
+            <th>Confidence</th>
+            <th>Evidence</th>
+          </tr>
+
+        </thead>
+
+        <tbody id="recentViolationsBody">
+
+          <tr><td colspan="5" style="text-align: center; padding: 2rem; color: rgba(15,23,42,.5);">Loading violations...</td></tr>
+
+        </tbody>
+
+      </table>
+
+    </section>
+
+
+
+    <!-- All Student Results -->
+
+    <section class="panel" style="margin-bottom: 2rem;">
+      <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.5rem; margin-bottom: 1.5rem;">All Exam Results</h2>
+
+      <table class="results-table">
+
+        <thead>
+
+          <tr>
+
+            <th>Student Name</th>
+
+            <th>Username</th>
+
+            <th>Score</th>
+
+            <th>Percentage</th>
+
+            <th>Violations</th>
+
+            <th>Auto-submitted</th>
+
+            <th>Exam Date</th>
+
+          </tr>
+
+        </thead>
+
+        <tbody id="resultsBody">
+
+          <tr><td colspan="7" style="text-align: center; padding: 2rem; color: rgba(15,23,42,.5);">Loading results...</td></tr>
+
+        </tbody>
+
+      </table>
+
+    </section>
+
+
+
+    <!-- Students List -->
+
+    <section class="panel" style="margin-bottom: 2rem;">
+      <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.5rem; margin-bottom: 1.5rem;">Student Accounts</h2>
+
+      <table class="results-table">
+
+        <thead>
+
+          <tr>
+
+            <th>Photo</th>
+
+            <th>Student Name</th>
+
+            <th>Username</th>
+
+            <th>Total Sessions</th>
+
+            <th>Completed</th>
+
+            <th>Average Score</th>
+
+          </tr>
+
+        </thead>
+
+        <tbody id="studentsBody">
+
+          <tr><td colspan="6" style="text-align: center; padding: 2rem; color: rgba(15,23,42,.5);">Loading students...</td></tr>
+
+        </tbody>
+
+      </table>
+
+    </section>
+
+
+
+    <section>
+
+      <h2 class="section-title">Classroom & Admin Management</h2>
+
+      <div class="stats-grid">
+
+        <div class="stat-card" style="padding: 1.25rem; gap: .85rem; display: grid;">
+
+          <h3 style="margin: 0 0 1rem;">Create Classroom</h3>
+
+          <input id="classroomName" type="text" placeholder="Classroom name" style="padding: .95rem 1rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.08); background: rgba(15,23,42,.03); color: inherit;" />
+
+          <input id="classroomCode" type="text" placeholder="Classroom code" style="padding: .95rem 1rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.08); background: rgba(15,23,42,.03); color: inherit;" />
+
+          <textarea id="classroomDescription" placeholder="Description (optional)" rows="3" style="padding: .95rem 1rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.08); background: rgba(15,23,42,.03); color: inherit;"></textarea>
+
+          <button id="createClassroomBtn" type="button" style="border: none; border-radius: 1rem; padding: .95rem 1.2rem; background: rgba(37,99,235,.1); color: #1e293b;">Create Classroom</button>
+
+          <div id="classroomMsg" style="min-height: 1.4rem; color: rgba(15,23,42,.7);"></div>
+
+        </div>
+
+
+
+        <div id="createAdminCard" class="stat-card" style="padding: 1.25rem; gap: .85rem; display: none;">
+
+          <h3 style="margin: 0 0 1rem;">Create Admin</h3>
+
+          <input id="adminName" type="text" placeholder="Full name" style="padding: .95rem 1rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.08); background: rgba(15,23,42,.03); color: inherit;" />
+
+          <input id="adminUsername" type="text" placeholder="Username" style="padding: .95rem 1rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.08); background: rgba(15,23,42,.03); color: inherit;" />
+
+          <input id="adminPassword" type="password" placeholder="Password" style="padding: .95rem 1rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.08); background: rgba(15,23,42,.03); color: inherit;" />
+
+          <button id="createAdminBtn" type="button" style="border: none; border-radius: 1rem; padding: .95rem 1.2rem; background: rgba(37,99,235,.1); color: #1e293b;">Create Admin</button>
+
+          <div id="adminMsg" style="min-height: 1.4rem; color: rgba(15,23,42,.7);"></div>
+
+        </div>
+
+        
+
+        <div class="stat-card" style="padding: 1.25rem; gap: .85rem; display: grid;">
+
+          <h3 style="margin: 0 0 1rem;">Create Student</h3>
+
+          <input id="studentName" type="text" placeholder="Full name" style="padding: .95rem 1rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.08); background: rgba(15,23,42,.03); color: inherit;" />
+
+          <input id="studentUsername" type="text" placeholder="Username" style="padding: .95rem 1rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.08); background: rgba(15,23,42,.03); color: inherit;" />
+
+          <input id="studentPassword" type="password" placeholder="Password" style="padding: .95rem 1rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.08); background: rgba(15,23,42,.03); color: inherit;" />
+
+          <input id="studentClassroom" type="text" placeholder="Classroom Code (optional)" style="padding: .95rem 1rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.08); background: rgba(15,23,42,.03); color: inherit;" />
+
+          <div style="font-size: 0.85rem; color: rgba(15,23,42,.5);">Student Photo (Required)</div>
+
+          <input id="studentPhoto" type="file" accept="image/*" style="padding: .5rem; font-size: 0.85rem;" />
+
+          <button id="createStudentBtn" type="button" style="border: none; border-radius: 1rem; padding: .95rem 1.2rem; background: rgba(37,99,235,.1); color: #1e293b;">Create Student</button>
+
+          <div id="studentMsg" style="min-height: 1.4rem; color: rgba(15,23,42,.7);"></div>
+
+        </div>
+
+      </div>
+
+
+
+      <div style="margin-top: 1.5rem;">
+
+        <h3 style="margin-bottom: .75rem;">Existing Classrooms</h3>
+
+        <table class="results-table">
+
+          <thead>
+
+            <tr>
+
+              <th>Name</th>
+
+              <th>Code</th>
+
+              <th>Description</th>
+
+              <th>Created By</th>
+
+            </tr>
+
+          </thead>
+
+          <tbody id="classroomsBody">
+
+            <tr><td colspan="4" style="text-align: center; padding: 2rem; color: rgba(15,23,42,.5);">Loading classrooms...</td></tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </section>
+
+  </main>
+
+
+
+  <script>
+
+    window.addEventListener("DOMContentLoaded", loadAdminDashboard);
+
+
+
+    function escapeHTML(value) {
+
+      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+
+        "&": "&amp;",
+
+        "<": "&lt;",
+
+        ">": "&gt;",
+
+        '"': "&quot;",
+
+        "'": "&#39;",
+
+      }[char]));
+
+    }
+
+
+
+    async function loadAdminDashboard() {
+
+      try {
+
+        // Load statistics
+
+        const statsRes = await fetch("/api/admin/stats");
+
+        const statsData = await statsRes.json();
+
+        if (!statsRes.ok) {
+
+          window.location.href = "/admin-login";
+
+          return;
+
+        }
+
+
+
+        document.getElementById("totalStudents").textContent = statsData.total_students;
+
+        document.getElementById("totalSessions").textContent = statsData.total_sessions;
+
+        document.getElementById("completedExams").textContent = statsData.completed_exams;
+
+        document.getElementById("averageScore").textContent = statsData.average_score + "%";
+
+        document.getElementById("totalViolations").textContent = statsData.total_violations;
+        document.getElementById("questionCount").textContent = statsData.question_count;
+
+        if (statsData.is_director) {
+            document.getElementById("createAdminCard").style.display = "grid";
+            const dbLink = document.getElementById("databaseInterfaceLink");
+            if (dbLink) dbLink.style.display = "inline-block";
+            const topbarTitle = document.querySelector(".brand-title span");
+            if (topbarTitle) topbarTitle.textContent = "Director Dashboard";
+        }
+
+
+
+        // Initialize Chart.js
+
+        const ctx = document.getElementById('analyticsChart').getContext('2d');
+
+        if(window.myAdminChart) { window.myAdminChart.destroy(); }
+
+        window.myAdminChart = new Chart(ctx, {
+
+            type: 'bar',
+
+            data: {
+
+                labels: ['Total Students', 'Total Sessions', 'Completed Exams', 'Total Violations'],
+
+                datasets: [{
+
+                    label: 'System Metrics',
+
+                    data: [statsData.total_students, statsData.total_sessions, statsData.completed_exams, statsData.total_violations],
+
+                    backgroundColor: [
+
+                        'rgba(59, 130, 246, 0.6)',
+
+                        'rgba(16, 185, 129, 0.6)',
+
+                        'rgba(6, 182, 212, 0.6)',
+
+                        'rgba(239, 68, 68, 0.6)'
+
+                    ],
+
+                    borderWidth: 0,
+
+                    borderRadius: 6
+
+                }]
+
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                plugins: {
+
+                    legend: { display: false }
+
+                },
+
+                scales: {
+
+                    y: { beginAtZero: true, grid: { color: 'rgba(15, 23, 42, 0.05)' } },
+
+                    x: { grid: { display: false } }
+
+                }
+
+            }
+
+        });
+
+
+
+        // Load recent violations
+
+        const violRes = await fetch("/api/admin/recent-violations");
+
+        const violData = await violRes.json();
+
+        const violBody = document.getElementById("recentViolationsBody");
+
+        if (violData.violations && violData.violations.length > 0) {
+
+          violBody.innerHTML = violData.violations.map(v => {
+
+            let confText = "N/A";
+
+            if (v.confidence !== null) {
+
+                // If confidence > 1, it might be an un-normalized ratio. Normally 0-1.
+
+                if (v.confidence <= 1.0) {
+
+                    confText = (v.confidence * 100).toFixed(1) + "%";
+
+                } else {
+
+                    confText = v.confidence.toFixed(2);
+
+                }
+
+            }
+
+            let imgCell = v.has_image ? `<a href="/api/admin/violation-image/${v.id}" target="_blank" style="color: var(--blue); text-decoration: underline; font-weight: 500;">View Image</a>` : `<span style="color: var(--muted)">None</span>`;
+            return `
+            <tr>
+              <td>${new Date(v.timestamp).toLocaleTimeString()}</td>
+              <td>${escapeHTML(v.student_name)}</td>
+              <td><span class="violation-badge">${escapeHTML(v.label || v.type)}</span></td>
+              <td>${escapeHTML(v.details)}</td>
+              <td><strong>${confText}</strong></td>
+              <td>${imgCell}</td>
+            </tr>
+          `}).join("");
+
+        } else {
+
+          violBody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 2rem; color: rgba(15,23,42,.5);">No recent violations found.</td></tr>`;
+
+        }
+
+
+
+        // Load all results
+
+        const resultsRes = await fetch("/api/admin/all-results");
+
+        const resultsData = await resultsRes.json();
+
+        const resultsBody = document.getElementById("resultsBody");
+
+
+
+        if (resultsData.results && resultsData.results.length > 0) {
+
+          resultsBody.innerHTML = resultsData.results.map(r => `
+
+            <tr>
+
+              <td>${r.student_name}</td>
+
+              <td><code style="font-size: 0.85rem; color: var(--blue);">${r.student_username}</code></td>
+
+              <td><span class="score-badge">${r.score}/${r.total_questions}</span></td>
+
+              <td>${r.percentage}%</td>
+
+              <td><span class="violation-badge">${r.violations}</span></td>
+
+              <td>${r.auto_submitted ? "<span style='color:#ff5252; font-weight:bold;'>Yes</span>" : "No"}</td>
+
+              <td>${new Date(r.start_time).toLocaleDateString()}</td>
+
+            </tr>
+
+          `).join("");
+
+        } else {
+
+          resultsBody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 2rem; color: rgba(15,23,42,.5);">No exam results yet.</td></tr>`;
+
+        }
+
+
+
+        // Load students
+
+        const studentsRes = await fetch("/api/admin/students");
+
+        const studentsData = await studentsRes.json();
+
+        const studentsBody = document.getElementById("studentsBody");
+
+
+
+        if (studentsData.students && studentsData.students.length > 0) {
+
+          studentsBody.innerHTML = studentsData.students.map(s => `
+
+            <tr>
+
+              <td>${s.face_image ? `<img src="${s.face_image}" alt="Photo" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid var(--cyan);">` : '<div style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: #aaa;">N/A</div>'}</td>
+
+              <td>${s.name}</td>
+
+              <td><code style="font-size: 0.85rem; color: var(--blue);">${s.username}</code></td>
+
+              <td>${s.total_sessions}</td>
+
+              <td>${s.completed}</td>
+
+                <td>${s.average_score !== null ? s.average_score + "%" : "-"}</td>
+            </tr>
+
+          `).join("");
+
+        } else {
+
+          studentsBody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 2rem; color: rgba(15,23,42,.5);">No students yet.</td></tr>`;
+
+        }
+
+
+
+        await loadAdminClassrooms();
+
+        bindAdminActions();
+
+      } catch (err) {
+
+        console.error(err);
+
+        window.location.href = "/admin-login";
+
+      }
+
+    }
+
+
+
+    async function loadAdminClassrooms() {
+
+      try {
+
+        const res = await fetch("/api/admin/classrooms");
+
+        const data = await res.json();
+
+        const body = document.getElementById("classroomsBody");
+
+
+
+        if (!res.ok || !data.classrooms) {
+
+          body.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 2rem; color: rgba(15,23,42,.5);">Could not load classrooms.</td></tr>`;
+
+          return;
+
+        }
+
+
+
+        if (data.classrooms.length === 0) {
+
+          body.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 2rem; color: rgba(15,23,42,.5);">No classrooms yet.</td></tr>`;
+
+          return;
+
+        }
+
+
+
+        body.innerHTML = data.classrooms.map(c => `
+
+          <tr>
+
+            <td>${c.name}</td>
+
+            <td><code style="font-size: 0.85rem; color: var(--blue);">${c.code}</code></td>
+
+            <td>${c.description || '-'}</td>
+
+            <td>${c.created_by || 'System'}</td>
+
+          </tr>
+
+        `).join("");
+
+      } catch (err) {
+
+        console.error(err);
+
+      }
+
+    }
+
+
+
+    function bindAdminActions() {
+
+      if (window.adminActionsBound) {
+        return;
+      }
+
+      window.adminActionsBound = true;
+
+      document.getElementById("createClassroomBtn").addEventListener("click", createClassroom);
+
+      document.getElementById("createAdminBtn").addEventListener("click", createAdmin);
+
+      document.getElementById("createStudentBtn").addEventListener("click", createStudent);
+
+    }
+
+
+
+    async function createClassroom() {
+
+      const name = document.getElementById("classroomName").value.trim();
+
+      const code = document.getElementById("classroomCode").value.trim();
+
+      const description = document.getElementById("classroomDescription").value.trim();
+
+      const message = document.getElementById("classroomMsg");
+
+      message.textContent = "";
+
+
+
+      if (!name || !code) {
+
+        message.textContent = "Classroom name and code are required.";
+
+        return;
+
+      }
+
+
+
+      try {
+
+        const res = await fetch("/api/admin/classrooms", {
+
+          method: "POST",
+
+          headers: { "Content-Type": "application/json" },
+
+          body: JSON.stringify({ name, code, description }),
+
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+
+          message.textContent = data.error || "Failed to create classroom.";
+
+          return;
+
+        }
+
+        message.textContent = "Classroom created successfully.";
+
+        document.getElementById("classroomName").value = "";
+
+        document.getElementById("classroomCode").value = "";
+
+        document.getElementById("classroomDescription").value = "";
+
+        await loadAdminDashboard();
+
+      } catch (err) {
+
+        console.error(err);
+
+        message.textContent = "Network error while creating classroom.";
+
+      }
+
+    }
+
+
+
+    async function createAdmin() {
+
+      const name = document.getElementById("adminName").value.trim();
+
+      const username = document.getElementById("adminUsername").value.trim();
+
+      const password = document.getElementById("adminPassword").value.trim();
+
+      const message = document.getElementById("adminMsg");
+
+      message.textContent = "";
+
+
+
+      if (!name || !username || !password) {
+
+        message.textContent = "Name, username, and password are required.";
+
+        return;
+
+      }
+
+
+
+      try {
+
+        const res = await fetch("/api/admin/create-admin", {
+
+          method: "POST",
+
+          headers: { "Content-Type": "application/json" },
+
+          body: JSON.stringify({ name, username, password }),
+
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+
+          message.textContent = data.error || "Failed to create admin.";
+
+          return;
+
+        }
+
+        message.textContent = "Admin account created successfully.";
+
+        document.getElementById("adminName").value = "";
+
+        document.getElementById("adminUsername").value = "";
+
+        document.getElementById("adminPassword").value = "";
+
+        await loadAdminDashboard();
+
+      } catch (err) {
+
+        console.error(err);
+
+        message.textContent = "Network error while creating admin.";
+
+      }
+
+    }
+
+
+
+    async function createStudent() {
+
+      const name = document.getElementById("studentName").value.trim();
+
+      const username = document.getElementById("studentUsername").value.trim();
+
+      const password = document.getElementById("studentPassword").value.trim();
+
+      const classroom_code = document.getElementById("studentClassroom").value.trim();
+
+      const photoInput = document.getElementById("studentPhoto");
+
+      const message = document.getElementById("studentMsg");
+
+      message.textContent = "";
+
+
+
+      if (!name || !username || !password) {
+
+        message.textContent = "Name, username, and password are required.";
+
+        return;
+
+      }
+
+      if (!photoInput.files || photoInput.files.length === 0) {
+
+        message.textContent = "Student photo is required.";
+
+        return;
+
+      }
+
+
+
+      const file = photoInput.files[0];
+
+      const reader = new FileReader();
+
+      
+
+      reader.onload = async (e) => {
+
+        const face_image = e.target.result;
+
+        try {
+
+          message.textContent = "Creating...";
+
+          const res = await fetch("/api/admin/create-student", {
+
+            method: "POST",
+
+            headers: { "Content-Type": "application/json" },
+
+            body: JSON.stringify({ name, username, password, classroom_code, face_image }),
+
+          });
+
+          const data = await res.json();
+
+          if (!res.ok) {
+
+            message.textContent = data.error || "Failed to create student.";
+
+            return;
+
+          }
+
+          message.textContent = "Student account created successfully.";
+
+          document.getElementById("studentName").value = "";
+
+          document.getElementById("studentUsername").value = "";
+
+          document.getElementById("studentPassword").value = "";
+
+          document.getElementById("studentClassroom").value = "";
+
+          photoInput.value = "";
+
+          await loadAdminDashboard();
+
+        } catch (err) {
+
+          console.error(err);
+
+          message.textContent = "Network error while creating student.";
+
+        }
+
+      };
+
+      reader.readAsDataURL(file);
+
+    }
+
+
+
+    async function adminLogout() {
+
+      try {
+
+        await fetch("/api/admin-logout", { method: "POST" });
+
+      } catch (err) {
+
+        console.warn("Logout failed:", err);
+
+      }
+
+      window.location.href = "/";
+
+    }
+
+  </script>
+
+</body>
+
+</html>
+

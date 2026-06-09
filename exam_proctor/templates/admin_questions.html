@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProctorIQ — Manage Questions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css?v=3" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <img src="/static/images/logo.svg" alt="ProctorIQ logo" />
+      </div>
+      <div class="brand-title">
+        <strong>ProctorIQ</strong>
+        <span>Smart Exam Proctoring System</span>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <a href="/admin-dashboard">Dashboard</a>
+      <button type="button" onclick="adminLogout()">Logout</button>
+    </div>
+  </header>
+
+  <main class="page-grid">
+    <div class="header-section">
+      <div>
+        <h1>Question Bank</h1>
+        <p style="color: rgba(238,242,255,.75); margin: 0.5rem 0 0;">View and manage all exam questions by subject.</p>
+      </div>
+      <div class="page-actions">
+        <div id="questionCount" style="font-size: 1.2rem; color: #a78bfa; font-weight: 600;">0 questions</div>
+        <button class="btn btn-primary" onclick="showAddQuestion()">+ Add Question</button>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <select id="subjectFilter" class="filter-select" onchange="filterQuestions()">
+        <option value="">All Subjects</option>
+        <option value="Web Dev">Web Dev</option>
+        <option value="Python">Python</option>
+        <option value="DSA">DSA</option>
+        <option value="Java">Java</option>
+      </select>
+      <input type="text" id="searchBox" class="filter-select" placeholder="Search questions..." style="flex: 1; min-width: 200px;" onkeyup="filterQuestions()" />
+    </div>
+
+    <div id="questionsContainer">
+      <p style="text-align: center; color: rgba(15,23,42,.5);">Loading questions...</p>
+    </div>
+
+    <!-- Hidden quick-add form (uses browser prompts for edits) -->
+    <div id="addForm" class="add-form">
+      <h3>Add New Question</h3>
+      <div class="form-row">
+        <input id="newSubject" class="filter-input" placeholder="Subject (e.g., Python)" />
+        <input id="newText" class="filter-input" placeholder="Question text" />
+        <input id="newOptions" class="filter-input" placeholder="Options (comma separated)" />
+        <input id="newCorrect" class="filter-input" placeholder="Correct option index (0-based)" />
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="createQuestion()">Create Question</button>
+        <button class="btn secondary-btn" onclick="hideAddQuestion()">Cancel</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let allQuestions = [];
+
+    window.addEventListener("DOMContentLoaded", loadQuestions);
+
+    async function loadQuestions() {
+      try {
+        const res = await fetch("/api/admin/questions");
+        const data = await res.json();
+
+        if (!res.ok) {
+          window.location.href = "/admin-login";
+          return;
+        }
+
+          allQuestions = data.questions;
+        document.getElementById("questionCount").textContent = `${allQuestions.length} questions`;
+        renderQuestions(allQuestions);
+      } catch (err) {
+        console.error(err);
+        window.location.href = "/admin-login";
+      }
+    }
+
+    function filterQuestions() {
+      const subject = document.getElementById("subjectFilter").value;
+      const search = document.getElementById("searchBox").value.toLowerCase();
+
+      let filtered = allQuestions;
+
+      if (subject) {
+        filtered = filtered.filter(q => q.subject === subject);
+      }
+
+      if (search) {
+        filtered = filtered.filter(q =>
+          q.text.toLowerCase().includes(search) ||
+          q.options.some(opt => opt.toLowerCase().includes(search))
+        );
+      }
+
+      renderQuestions(filtered);
+    }
+
+    function renderQuestions(questions) {
+      const container = document.getElementById("questionsContainer");
+
+      if (!questions || questions.length === 0) {
+        container.innerHTML = `<p style="text-align: center; color: rgba(15,23,42,.5); padding: 2rem;">No questions found.</p>`;
+        return;
+      }
+
+      container.innerHTML = questions.map((q, idx) => `
+        <div class="question-card">
+          <div class="question-header">
+            <div>
+              <div class="question-meta">
+                <span class="badge">Q${q.id}</span>
+                <span class="badge">${q.subject || "Uncategorized"}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:.5rem;">
+              <button onclick="editQuestion(${q.id})" style="padding:.4rem .6rem;border-radius:.6rem;background:rgba(142,161,255,.06);border:1px solid rgba(15,23,42,.03);cursor:pointer">Edit</button>
+              <button onclick="deleteQuestion(${q.id})" style="padding:.4rem .6rem;border-radius:.6rem;background:rgba(255,80,80,.06);border:1px solid rgba(15,23,42,.03);cursor:pointer">Delete</button>
+            </div>
+          </div>
+          <div class="question-text">${q.text}</div>
+          <div class="options-list">
+            ${q.options.map((opt, i) => `
+              <div class="option-item ${i === q.correct ? "correct" : ""}">
+                <span class="option-letter">${String.fromCharCode(65 + i)}.</span>
+                <span>${opt}</span>
+                ${i === q.correct ? '<span class="correct-indicator"> ✓ Correct</span>' : ''}
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function showAddQuestion(){
+      document.getElementById('addForm').style.display = 'block';
+    }
+    function hideAddQuestion(){
+      document.getElementById('addForm').style.display = 'none';
+    }
+
+    async function createQuestion(){
+      const subj = document.getElementById('newSubject').value.trim();
+      const text = document.getElementById('newText').value.trim();
+      const optionsRaw = document.getElementById('newOptions').value.trim();
+      const correctRaw = document.getElementById('newCorrect').value.trim();
+      if(!text || !optionsRaw){ alert('Provide question text and options'); return; }
+      const options = optionsRaw.split(',').map(s=>s.trim()).filter(Boolean);
+      const correct = parseInt(correctRaw||'0',10);
+      const payload = { subject: subj, text, options, correct };
+      const res = await fetch('/api/admin/questions', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if(res.ok){ hideAddQuestion(); loadQuestions(); } else { alert(data.error || 'Failed to create'); }
+    }
+
+    async function editQuestion(id){
+      const q = allQuestions.find(x=>x.id===id);
+      if(!q) return alert('Question not found');
+      const newText = prompt('Edit question text:', q.text);
+      if(newText === null) return; // cancelled
+      const newOptions = prompt('Edit options (comma separated):', q.options.join(', '));
+      if(newOptions === null) return;
+      const newCorrect = prompt('Correct option index (0-based):', String(q.correct));
+      if(newCorrect === null) return;
+      const payload = { text: newText, options: newOptions.split(',').map(s=>s.trim()), correct: parseInt(newCorrect,10) };
+      const res = await fetch(`/api/admin/questions/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if(res.ok){ loadQuestions(); } else { alert(data.error || 'Failed to update'); }
+    }
+
+    async function deleteQuestion(id){
+      if(!confirm('Delete this question? This action cannot be undone.')) return;
+      const res = await fetch(`/api/admin/questions/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if(res.ok){ loadQuestions(); } else { alert(data.error || 'Failed to delete'); }
+    }
+
+    async function adminLogout() {
+      try {
+        await fetch("/api/admin-logout", { method: "POST" });
+      } catch (err) {
+        console.warn("Logout failed:", err);
+      }
+      window.location.href = "/";
+    }
+  </script>
+</body>
+</html>

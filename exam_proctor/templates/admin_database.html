@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProctorIQ — Database Interface</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css?v=3" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <img src="/static/images/logo.svg" alt="ProctorIQ logo" />
+      </div>
+      <div class="brand-title">
+        <strong>ProctorIQ Admin</strong>
+        <span>Database Interface</span>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <a href="/admin-dashboard">Admin Dashboard</a>
+      <a href="/admin-questions">Manage Questions</a>
+      <button type="button" onclick="adminLogout()">Logout</button>
+    </div>
+  </header>
+
+  <main class="page-grid" style="padding-top: 2rem;">
+    <section class="panel" style="grid-column: 1 / -1;">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;">
+        <div>
+          <h1 style="margin: 0 0 0.35rem 0; font-size: 2rem;">Database Interface</h1>
+          <p style="margin: 0; color: var(--muted);">Review all stored questions, student account details, and browse the SQLite tables directly.</p>
+        </div>
+        <form method="get" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+          <label for="table" style="font-weight: 600; color: #334155;">Table</label>
+          <select id="table" name="table" class="subject-select" style="padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(15, 23, 42, 0.15);">
+            {% for table_name in tables %}
+              <option value="{{ table_name }}" {% if table_name == selected_table %}selected{% endif %}>{{ table_name }}</option>
+            {% endfor %}
+          </select>
+          <button class="primary-btn" type="submit">Load</button>
+        </form>
+      </div>
+
+      <div style="display: grid; gap: 1.5rem; margin-bottom: 2rem;">
+        <div>
+          <h2 style="margin: 0 0 0.75rem 0; font-size: 1.35rem;">All Questions</h2>
+          <div style="overflow-x: auto;">
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Subject</th>
+                  <th>Question</th>
+                  <th>Options</th>
+                  <th>Correct</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for question in questions %}
+                  <tr>
+                    <td>{{ question.id }}</td>
+                    <td>{{ question.subject }}</td>
+                    <td style="max-width: 320px; white-space: normal;">{{ question.text }}</td>
+                    <td style="max-width: 320px; white-space: normal;">{{ question.options }}</td>
+                    <td>{{ question.correct }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h2 style="margin: 0 0 0.75rem 0; font-size: 1.35rem;">Student Details</h2>
+          <div style="overflow-x: auto;">
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Username</th>
+                  <th>Classroom</th>
+                  <th>Face Image</th>
+                  <th>Password</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for student in students %}
+                  <tr>
+                    <td>{{ student.id }}</td>
+                    <td>{{ student.name }}</td>
+                    <td>{{ student.username }}</td>
+                    <td>{{ student.classroom }}</td>
+                    <td>{{ 'Yes' if student.face_image else 'No' }}</td>
+                    <td>{{ student.password }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2 style="margin: 0 0 0.75rem 0; font-size: 1.35rem;">Browse Tables</h2>
+        {% if selected_table %}
+          <div style="margin-bottom: 1rem; color: #475569;">
+            <strong>{{ selected_table }}</strong> · {{ row_count }} row(s) · showing latest 50
+          </div>
+
+          {% if rows %}
+            <div style="overflow-x: auto;">
+              <table class="results-table">
+                <thead>
+                  <tr>
+                    {% for column in columns %}
+                      <th>{{ column }}</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in rows %}
+                    <tr>
+                      {% for column in columns %}
+                        <td style="max-width: 240px; white-space: normal;">{{ row.get(column, '') }}</td>
+                      {% endfor %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p style="margin: 0; color: var(--muted);">No rows found in this table yet.</p>
+          {% endif %}
+        {% else %}
+          <p style="margin: 0; color: var(--muted);">No database tables are available yet.</p>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function adminLogout() {
+      fetch('/api/admin-logout', { method: 'POST', credentials: 'same-origin' })
+        .then(() => window.location.href = '/admin-login')
+        .catch(() => window.location.href = '/admin-login');
+    }
+  </script>
+</body>
+</html>

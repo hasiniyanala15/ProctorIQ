@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProctorIQ — Admin Login</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+</head>
+<body class="page-login">
+
+  <!-- ── Animated background grid ─────────────────────────────────── -->
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <!-- ── Main login card ──────────────────────────────────────────── -->
+  <main class="login-wrapper">
+
+    <div class="login-card">
+
+      <!-- Logo / Brand -->
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="/static/images/logo.svg" alt="ProctorIQ logo" width="72" height="72" />
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">ProctorIQ</span>
+          <span class="brand-tag">Smart Exam Proctoring System</span>
+        </div>
+      </div>
+
+      <h1 class="card-title">Admin Access</h1>
+      <p class="card-sub">Enter your admin credentials to access the control panel.</p>
+
+      <!-- Login form -->
+      <form id="adminLoginForm" autocomplete="off">
+
+        <div class="field-group">
+          <label for="username">Admin Username</label>
+          <div class="input-wrap">
+            <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+            </svg>
+            <input type="text" id="username" name="username" placeholder="e.g. admin" required />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="password">Password</label>
+          <div class="input-wrap">
+            <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <input type="password" id="password" name="password" placeholder="••••••••" required />
+          </div>
+        </div>
+
+        <!-- Error message (hidden initially) -->
+        <div id="errorMsg" class="error-msg" role="alert" aria-live="polite"></div>
+
+        <button type="submit" id="loginBtn" class="btn-login">
+          <span id="btnText">Access Admin Panel</span>
+          <span id="btnLoader" class="spinner hidden"></span>
+        </button>
+
+      </form>
+
+      <!-- Links -->
+      <div style="margin-top: 1.5rem; text-align: center; border-top: 1px solid var(--border); padding-top: 1rem;">
+        <a href="/" style="color: var(--muted); font-size: 0.95rem;">← Back to Student Login</a>
+      </div>
+
+    </div><!-- /.login-card -->
+
+  </main>
+
+  <script>
+    const form      = document.getElementById("adminLoginForm");
+    const errorMsg  = document.getElementById("errorMsg");
+    const btnText   = document.getElementById("btnText");
+    const btnLoader = document.getElementById("btnLoader");
+    const loginBtn  = document.getElementById("loginBtn");
+
+    function setLoading(isLoading) {
+      loginBtn.disabled = isLoading;
+      btnText.textContent = isLoading ? "Authenticating…" : "Access Admin Panel";
+      btnLoader.classList.toggle("hidden", !isLoading);
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.classList.add("visible");
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorMsg.classList.remove("visible");
+      setLoading(true);
+
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+
+      try {
+        const res = await fetch("/api/admin-login", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(data.error || "Admin login failed. Please try again.");
+          setLoading(false);
+          return;
+        }
+
+        // Navigate to the admin dashboard
+        window.location.href = "/admin-dashboard";
+
+      } catch (err) {
+        showError("Network error. Please check your connection.");
+        setLoading(false);
+      }
+    });
+  </script>
+
+</body>
+</html>

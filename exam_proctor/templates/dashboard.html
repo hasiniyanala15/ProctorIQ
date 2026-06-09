@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProctorIQ — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css?v=3" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <img src="/static/images/logo.svg" alt="ProctorIQ logo" />
+      </div>
+      <div class="brand-title">
+        <strong>ProctorIQ</strong>
+        <span>Smart Exam Proctoring System</span>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <a href="/student-details">Student Details</a>
+      <button type="button" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <main class="page-grid">
+    <div style="grid-column: 1 / -1; margin-bottom: 0rem;">
+      <h2 style="margin: 0 0 0.25rem; font-size: 1rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--blue);">Proctoring Dashboard</h2>
+      <h1 id="userName" style="font-size: 2.75rem; margin-bottom: 0.5rem; color: #0f172a; font-family: 'Outfit', sans-serif;">Student</h1>
+      <p id="examState" style="color: var(--muted); font-size: 1.15rem;">Preparing your exam session...</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; width: 100%;" class="dashboard-content">
+      <section class="welcome-panel" style="padding: 2rem; display: flex; flex-direction: column; justify-content: center;">
+        <h3 style="margin-bottom: 1.5rem; font-family: 'Outfit', sans-serif; font-size: 1.5rem;">Your Statistics</h3>
+        <div class="stats-grid" style="grid-template-columns: 1fr 1fr;">
+          <div class="stat-card" style="padding: 1.5rem; background: var(--surface2); border: none; border-radius: var(--radius-md);">
+            <strong id="activeSessions" style="font-size: 2rem;">0</strong>
+            <span>Active exams</span>
+          </div>
+          <div class="stat-card" style="padding: 1.5rem; background: var(--surface2); border: none; border-radius: var(--radius-md);">
+            <strong id="completedExams" style="font-size: 2rem;">0</strong>
+            <span>Completed exams</span>
+          </div>
+          <div class="stat-card" style="padding: 1.5rem; background: var(--surface2); border: none; border-radius: var(--radius-md);">
+            <strong id="totalSessions" style="font-size: 2rem;">0</strong>
+            <span>Total sessions</span>
+          </div>
+          <div class="stat-card" style="padding: 1.5rem; background: var(--surface2); border: none; border-radius: var(--radius-md);">
+            <strong id="averageScore" style="font-size: 2rem;">—</strong>
+            <span>Average score</span>
+          </div>
+        </div>
+      </section>
+
+    <section class="camera-panel">
+      <div class="camera-status" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <div>
+          <div class="status-pill"><span id="cameraDot" class="status-dot off"></span><span id="cameraStatusText">Camera inactive</span></div>
+        </div>
+        <div id="authStatusPill" class="status-pill">Pending Authentication</div>
+      </div>
+
+      <div class="camera-preview" style="max-width: 220px; margin: 1.5rem auto; border-radius: 100px; aspect-ratio: 1/1;">
+        <video id="dashboardVideo" autoplay playsinline muted style="object-fit: cover;"></video>
+        <canvas id="authCanvas" style="display: none;"></canvas>
+        <div id="cameraOverlay" class="camera-overlay">Requesting webcam access...</div>
+        <div id="authOverlay" class="auth-overlay hidden">Authenticating...</div>
+      </div>
+
+      <div class="actions" style="display: flex; gap: 1rem; justify-content: center; align-items: center;">
+        <button id="authBtn" class="primary-btn" type="button" disabled onclick="authenticateFace()">Authenticate Face</button>
+        <select id="examSubject" class="subject-select" style="display: none; padding: 0.8rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.5); color: #fff; font-family: 'DM Mono', monospace;">
+          {% for subj in subjects %}
+             <option value="{{ subj }}">{{ subj }}</option>
+          {% endfor %}
+        </select>
+        <button id="startExamBtn" class="primary-btn" type="button" disabled style="display: none;" onclick="showGuidelines()">Start Exam</button>
+      </div>
+      <div class="hint-text" id="cameraHint" style="text-align: center; color: var(--muted); font-size: 0.9rem; margin-top: 1rem;">Your exam can only begin once the webcam is active. This ensures a secure proctoring session before you enter the exam.</div>
+    </section>
+    </div>
+  </main>
+
+  <!-- Rules & Guidelines Modal -->
+  <div id="rulesOverlay" class="auth-overlay hidden" style="z-index: 100;">
+    <div style="background: rgba(10, 10, 15, 0.95); border: 1px solid var(--cyan); padding: 2rem; border-radius: 10px; max-width: 500px; text-align: left;">
+      <h2 style="color: var(--cyan); margin-bottom: 1rem;">Exam Guidelines & Rules</h2>
+      <ul style="color: #ccc; margin-bottom: 1.5rem; line-height: 1.6; font-size: 0.95rem; padding-left: 1.2rem;">
+        <li><strong>Face Visibility:</strong> Your face must remain clearly visible at all times. Looking away repeatedly will be flagged.</li>
+        <li><strong>No Extra People:</strong> Multiple faces in the webcam feed will result in an immediate critical violation.</li>
+        <li><strong>No Devices/Books:</strong> Using mobile phones, smart devices, or books is strictly prohibited.</li>
+        <li><strong>Audio Monitoring:</strong> Significant background noise or talking is recorded as a violation.</li>
+        <li><strong>Tab Switching:</strong> Do not exit fullscreen or switch browser tabs.</li>
+      </ul>
+      <p style="color: var(--red); font-weight: bold; margin-bottom: 1.5rem; font-size: 0.85rem;">Warning: 3 critical violations will automatically terminate and submit your exam.</p>
+      <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+        <button class="primary-btn" style="background: transparent; border: 1px solid #ccc; color: #ccc;" onclick="hideGuidelines()">Cancel</button>
+        <button class="primary-btn" onclick="goToExam()">I Agree, Start Exam</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DOM = {
+      userName: document.getElementById("userName"),
+      examState: document.getElementById("examState"),
+      activeSessions: document.getElementById("activeSessions"),
+      completedExams: document.getElementById("completedExams"),
+      totalSessions: document.getElementById("totalSessions"),
+      averageScore: document.getElementById("averageScore"),
+      cameraDot: document.getElementById("cameraDot"),
+      cameraStatusText: document.getElementById("cameraStatusText"),
+      dashboardVideo: document.getElementById("dashboardVideo"),
+      authCanvas: document.getElementById("authCanvas"),
+      cameraOverlay: document.getElementById("cameraOverlay"),
+      authOverlay: document.getElementById("authOverlay"),
+      authBtn: document.getElementById("authBtn"),
+      startExamBtn: document.getElementById("startExamBtn"),
+      cameraHint: document.getElementById("cameraHint"),
+      authStatusPill: document.getElementById("authStatusPill"),
+    };
+
+    const State = {
+      cameraEnabled: false,
+    };
+
+    window.addEventListener("DOMContentLoaded", initDashboard);
+
+    async function initDashboard() {
+      try {
+        const [statusRes, detailsRes] = await Promise.all([
+          fetch("/api/session-status", { credentials: "same-origin" }),
+          fetch("/api/student-details", { credentials: "same-origin" })
+        ]);
+        
+        const data = await statusRes.json();
+        if (!statusRes.ok) {
+          window.location.href = "/";
+          return;
+        }
+
+        let details = {};
+        if (detailsRes.ok) {
+          details = await detailsRes.json();
+        }
+
+        DOM.userName.textContent = details.name || data.student_name || "Student";
+        DOM.examState.textContent = data.submitted ? "Exam completed — view results." : "Ready to begin your proctored exam.";
+        
+        DOM.activeSessions.textContent = details.active_sessions !== undefined ? details.active_sessions : (data.submitted ? "0" : "1");
+        DOM.completedExams.textContent = details.completed_exams !== undefined ? details.completed_exams : (data.submitted ? "1" : "0");
+        DOM.totalSessions.textContent = details.total_sessions !== undefined ? details.total_sessions : "1";
+        DOM.averageScore.textContent = details.average_score !== null && details.average_score !== undefined ? details.average_score : "—";
+
+        DOM.cameraHint.textContent = "Please allow camera access in your browser prompt.";
+        activateCamera();
+      } catch (err) {
+        console.error(err);
+        window.location.href = "/";
+      }
+    }
+
+    async function activateCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        DOM.cameraOverlay.textContent = "Your browser does not support webcam access. Use Chrome, Edge, or Firefox on localhost.";
+        DOM.cameraStatusText.textContent = "Camera unsupported";
+        DOM.startExamBtn.disabled = true;
+        State.cameraEnabled = false;
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+        DOM.dashboardVideo.srcObject = stream;
+        await DOM.dashboardVideo.play().catch(() => {});
+        DOM.cameraOverlay.classList.add("active");
+        DOM.cameraDot.classList.remove("off");
+        DOM.cameraStatusText.textContent = "Camera live";
+        State.cameraEnabled = true;
+        DOM.authBtn.disabled = false;
+        DOM.cameraHint.textContent = "Click 'Authenticate Face' to verify your identity.";
+      } catch (err) {
+        console.warn("Camera initialization failed:", err);
+        const isDenied = err.name === "NotAllowedError" || err.name === "PermissionDeniedError";
+        const isSecure = window.isSecureContext;
+        if (!isSecure) {
+           DOM.cameraOverlay.textContent = "Camera requires HTTPS or localhost. Please check your URL.";
+           DOM.cameraHint.textContent = "Your connection is not secure, so the browser blocked the camera.";
+        } else {
+           DOM.cameraOverlay.textContent = isDenied
+             ? "Camera permission denied. Please allow access and refresh."
+             : "Webcam access is required. Refresh to retry.";
+           DOM.cameraHint.textContent = "Please allow camera access in the browser settings and refresh.";
+        }
+        DOM.cameraStatusText.textContent = "Camera unavailable";
+        DOM.startExamBtn.disabled = true;
+        DOM.cameraDot.classList.add("off");
+        State.cameraEnabled = false;
+      }
+    }
+
+    async function authenticateFace() {
+      DOM.authOverlay.classList.remove("hidden");
+      DOM.authOverlay.textContent = "Authenticating...";
+      
+      // Wait a moment for camera auto-exposure
+      await new Promise(r => setTimeout(r, 1000));
+      
+      const ctx = DOM.authCanvas.getContext("2d");
+      DOM.authCanvas.width = DOM.dashboardVideo.videoWidth || 320;
+      DOM.authCanvas.height = DOM.dashboardVideo.videoHeight || 240;
+      ctx.drawImage(DOM.dashboardVideo, 0, 0, DOM.authCanvas.width, DOM.authCanvas.height);
+      const frameData = DOM.authCanvas.toDataURL("image/jpeg", 0.7);
+
+      try {
+        const res = await fetch("/api/proctor/verify-initial", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ video_frame: frameData }),
+        });
+        
+        const data = await res.json();
+        
+        if (data.verified) {
+          DOM.authOverlay.textContent = "Authenticated ✓";
+          DOM.authOverlay.style.background = "rgba(0, 230, 118, 0.7)";
+          setTimeout(() => {
+            DOM.authOverlay.classList.add("hidden");
+          }, 1500);
+          
+          DOM.authStatusPill.textContent = "Authenticated ✓";
+          DOM.authStatusPill.className = "status-pill badge success";
+
+          DOM.authBtn.style.display = "none";
+          document.getElementById("examSubject").style.display = "inline-block";
+          DOM.startExamBtn.style.display = "inline-block";
+          DOM.startExamBtn.disabled = false;
+          DOM.cameraHint.textContent = "Authentication successful. Select a subject and start the exam.";
+        } else {
+          DOM.authOverlay.textContent = data.error || "Authentication failed. Try again.";
+          DOM.authOverlay.style.background = "rgba(255, 82, 82, 0.8)";
+
+          DOM.authStatusPill.textContent = "Unauthenticated";
+          DOM.authStatusPill.className = "status-pill badge error";
+
+          DOM.cameraHint.textContent = "Face mismatch or no face found. Click 'Authenticate Face' to try again.";
+          
+          setTimeout(() => {
+            DOM.authOverlay.classList.add("hidden");
+          }, 2500);
+        }
+      } catch (err) {
+        console.error("Auth error:", err);
+        DOM.authOverlay.textContent = "Network error during authentication.";
+        DOM.cameraHint.textContent = "Refresh page to try again.";
+        
+        setTimeout(() => {
+          DOM.authOverlay.classList.add("hidden");
+        }, 2500);
+      }
+    }
+
+    function showGuidelines() {
+      document.getElementById("rulesOverlay").classList.remove("hidden");
+    }
+
+    function hideGuidelines() {
+      document.getElementById("rulesOverlay").classList.add("hidden");
+    }
+
+    async function goToExam() {
+      document.getElementById("rulesOverlay").classList.add("hidden");
+      if (!State.cameraEnabled) {
+        alert("Please enable your webcam before starting the exam.");
+        return;
+      }
+      const subject = document.getElementById("examSubject").value;
+      try {
+        const res = await fetch("/api/start-exam", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subject })
+        });
+        const data = await res.json();
+        if (data.success) {
+          window.location.href = "/exam";
+        } else {
+          alert(data.error || "Failed to start exam.");
+        }
+      } catch (e) {
+        alert("Network error starting exam.");
+      }
+    };
+
+    async function logout() {
+      try {
+        await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+      } catch (err) {
+        console.warn("Logout failed:", err);
+      }
+      window.location.href = "/";
+    }
+    window.logout = logout;
+  </script>
+</body>
+</html>

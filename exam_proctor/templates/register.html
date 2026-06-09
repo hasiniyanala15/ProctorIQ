@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProctorIQ — Student Registration</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+</head>
+<body class="page-login">
+
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <main class="login-wrapper">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="/static/images/logo.svg" alt="ProctorIQ logo" width="72" height="72" />
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">ProctorIQ</span>
+          <span class="brand-tag">Smart Exam Proctoring System</span>
+        </div>
+      </div>
+
+      <h1 class="card-title">Student Registration</h1>
+      <p class="card-sub">Create your account to access live proctored exams.</p>
+
+      <form id="registerForm" autocomplete="off">
+        <div class="field-group">
+          <label for="name">Full Name</label>
+          <div class="input-wrap">
+            <input type="text" id="name" name="name" placeholder="Your full name" required />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="username">Username</label>
+          <div class="input-wrap">
+            <input type="text" id="username" name="username" placeholder="Choose a username" required />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="password">Password</label>
+          <div class="input-wrap">
+            <input type="password" id="password" name="password" placeholder="Create a password" required />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="classroom_code">Classroom Code</label>
+          <div class="input-wrap">
+            <input type="text" id="classroom_code" name="classroom_code" placeholder="Enter classroom code (optional)" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Face Capture (Required for verification)</label>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 10px;">
+            <video id="regWebcam" autoplay muted playsinline style="width: 100%; max-width: 280px; max-height: 160px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border);"></video>
+            <canvas id="regCanvas" style="display: none;"></canvas>
+            <button type="button" id="btnCapture" style="padding: 8px 16px; background: var(--cyan); color: #000; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Capture Face</button>
+            <img id="capturedImg" style="display: none; width: 100%; max-width: 280px; max-height: 160px; object-fit: cover; border-radius: 8px; border: 1px solid var(--green);" />
+            <input type="hidden" id="faceData" />
+          </div>
+        </div>
+
+        <div id="errorMsg" class="error-msg" role="alert" aria-live="polite"></div>
+
+        <button type="submit" id="loginBtn" class="btn-login">
+          <span id="btnText">Register</span>
+          <span id="btnLoader" class="spinner hidden"></span>
+        </button>
+      </form>
+
+      <p class="security-note" style="text-align: center; margin-top: 1rem;">
+        Already registered? <a href="/" style="color: var(--primary); font-weight: 600;">Login here</a>.
+      </p>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById("registerForm");
+    const errorMsg = document.getElementById("errorMsg");
+    const btnText = document.getElementById("btnText");
+    const btnLoader = document.getElementById("btnLoader");
+    const registerBtn = document.getElementById("loginBtn");
+
+    function setLoading(isLoading) {
+      registerBtn.disabled = isLoading;
+      btnText.textContent = isLoading ? "Registering…" : "Register";
+      btnLoader.classList.toggle("hidden", !isLoading);
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.classList.add("visible");
+    }
+
+    const regWebcam = document.getElementById("regWebcam");
+    const regCanvas = document.getElementById("regCanvas");
+    const btnCapture = document.getElementById("btnCapture");
+    const capturedImg = document.getElementById("capturedImg");
+    const faceData = document.getElementById("faceData");
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false })
+      .then(stream => { regWebcam.srcObject = stream; })
+      .catch(err => { showError("Webcam access is required for registration."); });
+
+    btnCapture.addEventListener("click", () => {
+      if (faceData.value) {
+        // Retake
+        regWebcam.style.display = "block";
+        capturedImg.style.display = "none";
+        faceData.value = "";
+        btnCapture.textContent = "Capture Face";
+      } else {
+        // Capture
+        regCanvas.width = regWebcam.videoWidth;
+        regCanvas.height = regWebcam.videoHeight;
+        const ctx = regCanvas.getContext("2d");
+        ctx.drawImage(regWebcam, 0, 0);
+        const b64 = regCanvas.toDataURL("image/jpeg", 0.8);
+        capturedImg.src = b64;
+        capturedImg.style.display = "block";
+        faceData.value = b64;
+        regWebcam.style.display = "none";
+        btnCapture.textContent = "Retake Photo";
+      }
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorMsg.classList.remove("visible");
+      setLoading(true);
+
+      const name = document.getElementById("name").value.trim();
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+      const classroom_code = document.getElementById("classroom_code").value.trim();
+      const face_image = faceData.value;
+
+      if (!face_image) {
+        showError("Please capture your face before registering.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/register", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, username, password, classroom_code, face_image }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.error || "Registration failed. Please try again.");
+          setLoading(false);
+          return;
+        }
+
+        window.location.href = "/";
+      } catch (err) {
+        showError("Network error. Please check your connection.");
+        setLoading(false);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProctorIQ — Student Details</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css?v=3" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+
+  <main class="page-grid" style="padding-top: 3rem;">
+
+    <div class="card-grid">
+      <section class="panel profile-summary">
+        <h2 style="margin-bottom: 0.75rem; font-size: 1.25rem; font-weight: 700;">Student Profile</h2>
+        <h2 id="studentName">Student</h2>
+        <div class="profile-meta">
+          <div><strong>Username</strong><p id="studentUsername">—</p></div>
+          <div><strong>Classroom</strong><p id="studentClassroom">—</p></div>
+          <div><strong>Classroom code</strong><p id="studentClassroomCode">—</p></div>
+          <div><strong>Completed exams</strong><p id="completedExams">0</p></div>
+          <div><strong>Active sessions</strong><p id="activeSessions">0</p></div>
+        </div>
+        <div class="stat-list">
+          <div class="stat-item"><span>Total sessions</span><strong id="totalSessions">0</strong></div>
+          <div class="stat-item"><span>Average score</span><strong id="averageScore">—</strong></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.5rem; margin-bottom: 1rem;">Performance Overview</h2>
+        <p class="description" style="color: var(--muted); margin-bottom: 2rem;">This page summarizes your exam progress and provides a quick link to your dashboard.</p>
+        <div class="stat-list">
+          <div class="stat-item" style="border-bottom: none; padding-bottom: 0;"><span>Next action</span><strong id="nextAction">Open dashboard</strong></div>
+          <div class="stat-item" style="border-bottom: none; padding-bottom: 0;"><span>Webcam requirement</span><strong>Required</strong></div>
+        </div>
+        
+        <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; gap: 1rem; align-items: center;">
+          <a href="/dashboard" style="flex: 1; justify-content: center; padding: 0.85rem 1.25rem; font-size: 0.95rem; font-weight: 700; color: var(--primary); background: var(--primary-dim); border-radius: var(--radius-lg); text-decoration: none; display: flex; align-items: center; gap: 0.5rem; transition: all 0.2s;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            Return to Dashboard
+          </a>
+          <button type="button" onclick="logout()" style="flex: 1; justify-content: center; padding: 0.85rem 1.25rem; font-size: 0.95rem; font-weight: 700; color: var(--error); background: var(--error-dim); border: none; border-radius: var(--radius-lg); cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: all 0.2s;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+            Logout
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" style="margin-top: 2rem; border-radius: var(--radius-xl);">
+      <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.75rem; margin-bottom: 1.5rem;">Exam History</h2>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </main>
+
+  <script>
+    window.addEventListener("DOMContentLoaded", initStudentDetails);
+    async function initStudentDetails() {
+      try {
+        const res = await fetch("/api/student-details");
+        const data = await res.json();
+        if (!res.ok) {
+          window.location.href = "/";
+          return;
+        }
+
+        document.getElementById("studentName").textContent = data.name || "Student";
+        document.getElementById("studentUsername").textContent = data.username || "—";
+        document.getElementById("studentClassroom").textContent = data.classroom || "Unassigned";
+        document.getElementById("studentClassroomCode").textContent = data.classroom_code || "—";
+        document.getElementById("completedExams").textContent = data.completed_exams ?? "0";
+        document.getElementById("activeSessions").textContent = data.active_sessions ?? "0";
+        document.getElementById("totalSessions").textContent = data.total_sessions ?? "0";
+        document.getElementById("averageScore").textContent = data.average_score !== null ? `${data.average_score}%` : "—";
+        document.getElementById("nextAction").textContent = data.active_sessions > 0 ? "Return to dashboard" : "No active exam";
+
+        const historyContainer = document.getElementById("historyList");
+        if (!data.history || data.history.length === 0) {
+          historyContainer.innerHTML = `<div class="empty-state">No exam history found yet.</div>`;
+          return;
+        }
+
+        historyContainer.innerHTML = data.history.map((item) => {
+          const start = item.start_time ? new Date(item.start_time).toLocaleString() : "—";
+          const end = item.end_time ? new Date(item.end_time).toLocaleString() : "—";
+          return `
+            <div class="history-item">
+              <h3>Session ${item.id} — ${item.submitted ? "Completed" : "Active"}</h3>
+              <p><strong>Started:</strong> ${start}</p>
+              <p><strong>Finished:</strong> ${end}</p>
+              <p><strong>Score:</strong> ${item.score !== null ? item.score + "%" : "Not submitted"}</p>
+              <p><strong>Violations:</strong> ${item.violations}</p>
+              <p><strong>Auto-submitted:</strong> ${item.auto_submitted ? "Yes" : "No"}</p>
+            </div>
+          `;
+        }).join("\n");
+      } catch (err) {
+        console.error(err);
+        window.location.href = "/";
+      }
+    }
+
+    async function logout() {
+      try {
+        await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+      } catch (err) {
+        console.warn("Logout failed:", err);
+      }
+      window.location.href = "/";
+    }
+  </script>
+</body>
+</html>
